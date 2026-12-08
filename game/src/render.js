@@ -2,8 +2,8 @@
 // striped pitch and its markings, both goals, the players, the ball, the
 // confetti, and the scoreboard. All drawing is plain canvas 2D; the only
 // randomness is the crowd, seeded so staged screenshots are repeatable.
-import { FIELD, GOAL_DEPTH, GOAL_HALF, PLAYER, TEAMS, VIEW } from './config.js';
-import { GOAL_CY } from './world.js';
+import { FIELD, GOAL_DEPTH, GOAL_HALF, KEEPER, PLAYER, TEAMS, VIEW } from './config.js';
+import { GOAL_CY, decideKick } from './world.js';
 import { mulberry32 } from './random.js';
 
 const STRIPES = ['#43a85f', '#389a52'];
@@ -121,6 +121,9 @@ function drawPlayer(ctx, world, p, time, isControlled) {
   ctx.ellipse(p.x + 2, p.y + PLAYER.radius * 0.75, PLAYER.radius * 0.9, PLAYER.radius * 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
   const team = TEAMS[p.team];
+  const kit = p.role === 'GK' ? KEEPER : team;
+  const fx = Math.cos(p.face);
+  const fy = Math.sin(p.face);
   // Controlled player: a gold ring and a marker above the head.
   if (isControlled) {
     const pulse = 3 + Math.sin(time * 5) * 1.2;
@@ -137,27 +140,34 @@ function drawPlayer(ctx, world, p, time, isControlled) {
     ctx.closePath();
     ctx.fill();
   }
+  // Shorts: a darker crescent peeking out behind the shirt.
+  ctx.fillStyle = kit.shorts;
+  ctx.beginPath();
+  ctx.arc(p.x - fx * 6, p.y - fy * 6, 9, 0, Math.PI * 2);
+  ctx.fill();
   // Shirt.
-  ctx.fillStyle = team.shirt;
+  ctx.fillStyle = kit.shirt;
   ctx.beginPath();
   ctx.arc(p.x, p.y, PLAYER.radius, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = team.trim;
+  ctx.strokeStyle = kit.trim;
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Facing tick.
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 2.5;
+  // Head: a skin-tone circle nudged toward the facing direction, so the
+  // player reads as a footballer and the eye sees where he is heading.
+  ctx.fillStyle = team.skin;
   ctx.beginPath();
-  ctx.moveTo(p.x, p.y);
-  ctx.lineTo(p.x + Math.cos(p.face) * (PLAYER.radius + 3), p.y + Math.sin(p.face) * (PLAYER.radius + 3));
+  ctx.arc(p.x + fx * 8, p.y + fy * 8, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  // Number.
+  // Number, on the back of the shirt.
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.num), p.x, p.y + 0.5);
+  ctx.fillText(String(p.num), p.x - fx * 3, p.y - fy * 3 + 0.5);
   // Stamina bar under the controlled player only.
   if (isControlled) {
     const w = 30;
@@ -189,10 +199,44 @@ function drawBall(ctx, world) {
   ctx.strokeStyle = '#9aa5b1';
   ctx.lineWidth = 1;
   ctx.stroke();
+  // Pentagon patch in the middle, like a real ball.
   ctx.fillStyle = '#222';
   ctx.beginPath();
-  ctx.arc(b.x, b.y, 2.4, 0, Math.PI * 2);
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+    const px = b.x + Math.cos(a) * 3.1;
+    const py = b.y + Math.sin(a) * 3.1;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
   ctx.fill();
+}
+
+// The aim line: while the controlled player has the ball, a dotted line
+// runs from him to the cursor, gold for a shot, white for a pass — so the
+// player always sees what Space or a click is about to do.
+function drawAim(ctx, world, aim) {
+  if (!aim) return;
+  const me = world.players.find((p) => p.id === world.controlledId);
+  if (!me || world.ball.owner !== me || world.phase !== 'play') return;
+  const ax = Math.max(FIELD.x - 10, Math.min(FIELD.x + FIELD.w + 10, aim.x));
+  const ay = Math.max(FIELD.y - 10, Math.min(FIELD.y + FIELD.h + 10, aim.y));
+  const kind = decideKick(world, me, ax, ay);
+  ctx.save();
+  ctx.strokeStyle = kind === 'shoot' ? '#ffd23e' : 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([2, 7]);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(me.x, me.y);
+  ctx.lineTo(ax, ay);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(ax, ay, 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawHud(ctx, world) {
@@ -211,17 +255,17 @@ function drawHud(ctx, world) {
   // Scoreboard, centred.
   const cx = VIEW.w / 2;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.font = 'bold 19px system-ui, sans-serif';
   ctx.fillStyle = TEAMS[0].shirt;
-  roundRect(ctx, cx - 218, 10, 92, 32, 6);
+  roundRect(ctx, cx - 230, 10, 104, 32, 6);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(TEAMS[0].name, cx - 172, 27);
+  ctx.fillText(TEAMS[0].name, cx - 178, 27);
   ctx.fillStyle = TEAMS[1].shirt;
-  roundRect(ctx, cx + 126, 10, 92, 32, 6);
+  roundRect(ctx, cx + 126, 10, 104, 32, 6);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(TEAMS[1].name, cx + 172, 27);
+  ctx.fillText(TEAMS[1].name, cx + 178, 27);
   ctx.fillStyle = '#0b1f11';
   roundRect(ctx, cx - 126, 10, 252, 32, 6);
   ctx.fillStyle = '#ffffff';
@@ -242,7 +286,7 @@ function drawHud(ctx, world) {
   ctx.textAlign = 'right';
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillText('WASD move · Shift sprint · Space pass / shoot · Click aim · Tab switch · R restart',
+  ctx.fillText('WASD move · Shift sprint · Space / Click pass or shoot · Tab switch · R restart',
     VIEW.w - 16, VIEW.h - 14);
 }
 
@@ -271,11 +315,19 @@ function drawBanner(ctx, world, time) {
     ctx.font = 'bold 22px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillText('First to the ball wins it', 0, 52);
+  } else if (world.phase === 'goal') {
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd23e';
+    const scorer = world.goalScorer;
+    ctx.fillText(
+      scorer ? `#${scorer.num} scores for ${TEAMS[scorer.team].name}!` : 'What a finish!',
+      0, 52,
+    );
   }
   ctx.restore();
 }
 
-export function render(ctx, world, time) {
+export function render(ctx, world, time, aim = null) {
   ctx.save();
   if (world.shake > 0) {
     ctx.translate((Math.random() - 0.5) * world.shake, (Math.random() - 0.5) * world.shake);
@@ -307,6 +359,7 @@ export function render(ctx, world, time) {
   }
   if (me) drawPlayer(ctx, world, me, time, true);
   drawBall(ctx, world);
+  drawAim(ctx, world, aim);
   // Confetti.
   for (const pt of world.particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.max);

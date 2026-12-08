@@ -63,6 +63,8 @@ export function createWorld(seed) {
     banner: 'KICK-OFF',
     controlledId: players.find((p) => p.team === 0 && p.role === 'FW').id,
     lastScorer: -1,
+    lastKicker: null,   // who struck the ball last — credited on a goal
+    goalScorer: null,   // set by celebrateGoal, cleared at each kick-off
     status: '',
     shake: 0,
   };
@@ -98,6 +100,7 @@ export function resetKickoff(world, kickingTeam) {
   world.ball.trail = [];
   world.ball.intended = null;
   world.ball.coolT = 0;
+  world.goalScorer = null;
   world.phase = 'kickoff';
   world.phaseT = PHASE.kickoff;
   world.banner = 'KICK-OFF';
@@ -142,7 +145,25 @@ export function kickBall(world, player, tx, ty, power, curve = 0) {
   world.ball.coolT = 0.12;
   player.kickCool = PLAYER.kickCooldown;
   player.face = Math.atan2(dy, dx);
+  world.lastKicker = player;
   return true;
+}
+
+// What a kick toward (tx, ty) means: a shot when the player is in range
+// and pointing at the goal, or deep in the attacking third; otherwise a
+// pass to the best teammate in that direction. One decision, shared by the
+// game logic and the aim line the renderer draws.
+export function decideKick(world, player, tx, ty) {
+  const goal = attackedGoal(player.team);
+  const goalD = dist(player.x, player.y, goal.x, goal.y);
+  const dirX = tx - player.x;
+  const dirY = ty - player.y;
+  const inRange = goalD < AI.shootRange;
+  const towardGoal = (goal.x - player.x) * dirX + (goal.y - player.y) * dirY > 0;
+  const attackingThird = player.team === 0
+    ? player.x > FIELD.x + FIELD.w * 0.72
+    : player.x < FIELD.x + FIELD.w * 0.28;
+  return (inRange && towardGoal) || attackingThird ? 'shoot' : 'pass';
 }
 
 // Pick the pass target: the teammate best placed to receive a ball played
@@ -177,16 +198,8 @@ export function bestPassTarget(world, passer, dirX, dirY) {
 // that direction. The mouse click and the space bar both end up here.
 export function attemptKick(world, player, tx, ty) {
   if (world.ball.owner !== player) return;
-  const goal = attackedGoal(player.team);
-  const goalD = dist(player.x, player.y, goal.x, goal.y);
-  const dirX = tx - player.x;
-  const dirY = ty - player.y;
-  const inRange = goalD < AI.shootRange;
-  const towardGoal = (goal.x - player.x) * dirX + (goal.y - player.y) * dirY > 0;
-  const attackingThird = player.team === 0
-    ? player.x > FIELD.x + FIELD.w * 0.72
-    : player.x < FIELD.x + FIELD.w * 0.28;
-  if ((inRange && towardGoal) || attackingThird) {
+  if (decideKick(world, player, tx, ty) === 'shoot') {
+    const goal = attackedGoal(player.team);
     // Shoot: aim inside the mouth, favouring the far post from the keeper.
     const aimY = goal.y + range(world.rng, -GOAL_HALF + 10, GOAL_HALF - 10);
     const curve = range(world.rng, -26, 26);
@@ -196,6 +209,8 @@ export function attemptKick(world, player, tx, ty) {
     }
     return null;
   }
+  const dirX = tx - player.x;
+  const dirY = ty - player.y;
   const mate = bestPassTarget(world, player, dirX, dirY);
   if (mate) {
     const leadX = mate.x + mate.vx * 0.32;
@@ -236,7 +251,11 @@ function celebrateGoal(world, scoringTeam) {
   world.phase = 'goal';
   world.phaseT = PHASE.goal;
   world.banner = 'GOAL!';
-  world.status = `${TEAMS[scoringTeam].name} score! ${world.score[0]} - ${world.score[1]}`;
+  world.goalScorer = world.lastKicker;
+  const scorer = world.lastKicker;
+  world.status = scorer
+    ? `#${scorer.num} scores for ${TEAMS[scoringTeam].name}! ${world.score[0]} - ${world.score[1]}`
+    : `${TEAMS[scoringTeam].name} score! ${world.score[0]} - ${world.score[1]}`;
   const goal = attackedGoal(scoringTeam);
   spawnConfetti(world, goal.x, goal.y, scoringTeam);
   world.shake = 6;
@@ -492,6 +511,15 @@ export function updateWorld(world, input, dt, sfx) {
       if (sfx) sfx.whistle(3);
       return;
     }
+  }
+
+  // Dead-ball phases are frozen: nobody moves, nobody kicks, until the
+  // whistle. Without this the kick-off taker could dribble halfway to the
+  // goal during the countdown, and a presser could win the ball before
+  // play even started — cheap goals in the first seconds.
+  if (world.phase === 'kickoff' || world.phase === 'goal') {
+    for (const p of world.players) p.kick = null;
+    return;
   }
 
   // Move everyone. The controlled player answers the keyboard/mouse; the

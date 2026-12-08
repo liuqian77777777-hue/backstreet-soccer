@@ -4,7 +4,7 @@
 [![Rank](https://make.fun/badge/best-soccer-game-20261207-1600/liuqian77777777-hue/backstreet-soccer/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
 [![Reward](https://make.fun/badge/best-soccer-game-20261207-1600/liuqian77777777-hue/backstreet-soccer/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600)
 
-A complete 2D top-down soccer game that plays offline in a desktop browser. 5v5, 90-second matches, Azure vs Crimson. You control one highlighted player; teammates, opponents and goalkeepers are AI-driven. Passing, tackling, shooting, sprint stamina, goalkeeper saves, synthesized sound effects, and a match that always ends with a full-time score.
+A complete 2D top-down soccer game that plays offline in a desktop browser. 5v5, 90-second matches, Azure vs Crimson. You control one highlighted player; teammates, opponents and goalkeepers are AI-driven. Passing, tackling, shooting, sprint stamina, goalkeeper saves, synthesized sound effects, and a match that always ends with a full-time score. A dotted aim line shows what your next pass or shot will do (gold for a shot, white for a pass), every goal is credited to its scorer, and dead-ball phases freeze until the whistle so no cheap kick-off goal is possible.
 
 ## How to play
 

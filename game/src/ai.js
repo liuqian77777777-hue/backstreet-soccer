@@ -119,9 +119,11 @@ function think(world, p) {
     const towardMe = (ball.vx * (ownGoalX - ball.x)) > 0;
     const reacted = !ball.shot || (world.elapsed - (ball.kickedAt ?? 0)) > 0.22;
     if (!ball.owner && speed > 240 && towardMe && reacted && Math.abs(ball.x - ownGoalX) < 260) {
+      // Dive for the full crossing point, not a fraction of it: a keeper
+      // who guesses short concedes the far post on every straight shot.
       const t = clamp((ownGoalX - ball.x) / (ball.vx || 1), 0, 1.2);
       p.tx = clamp(ownGoalX + (p.team === 0 ? 14 : -14), FIELD.x, FIELD.x + FIELD.w);
-      p.ty = clamp(ball.y + ball.vy * t * 0.6, GOAL_CY - GOAL_HALF - 24, GOAL_CY + GOAL_HALF + 24);
+      p.ty = clamp(ball.y + ball.vy * t, GOAL_CY - GOAL_HALF - 24, GOAL_CY + GOAL_HALF + 24);
     } else {
       p.tx = spot.x;
       p.ty = spot.y;

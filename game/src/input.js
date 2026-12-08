@@ -7,6 +7,7 @@ export class Input {
     this.toWorld = toWorld; // (clientX, clientY) -> {x, y} in pitch units
     this.keys = new Set();
     this.click = null;      // {x, y} in pitch units, consumed once
+    this.mouse = null;      // {x, y} in pitch units, live cursor for the aim line
     this.spaceQueued = false;
     this.tabQueued = false;
     this.restartQueued = false;
@@ -30,6 +31,12 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => {
       this.anyGesture = true;
       this.click = this.toWorld(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      this.mouse = this.toWorld(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('mouseleave', () => {
+      this.mouse = null;
     });
     canvas.addEventListener('touchstart', (e) => {
       this.anyGesture = true;

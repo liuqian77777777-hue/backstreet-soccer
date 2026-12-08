@@ -23,6 +23,12 @@ export const TEAMS = [
   },
 ];
 
+// Keepers wear one loud colour on both sides so the eye finds them at a
+// glance; their skin tone still comes from their own team.
+export const KEEPER = {
+  shirt: '#b45cff', trim: '#e9d5ff', shorts: '#3b0764',
+};
+
 // Home (team 0) kicks off; formations are given as fractions of the field
 // so they stay sensible if the pitch size ever changes.
 export const FORMATION = {

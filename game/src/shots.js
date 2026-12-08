@@ -1,7 +1,7 @@
 // Backstreet Soccer — the three staged poses the screenshots are taken
 // from. Each one sets exact positions (seeded, so every run matches), so a
 // screenshot is a photograph of a real rendered frame, not a mock-up.
-import { FIELD } from './config.js';
+import { FIELD, PHASE } from './config.js';
 import { GOAL_CY, resetKickoff } from './world.js';
 
 function place(world, team, role, x, y, face) {
@@ -117,4 +117,51 @@ export function poseEnd(world) {
   }
 }
 
-export const POSES = { start: poseStart, play: posePlay, end: poseEnd };
+export const POSES = { start: poseStart, play: posePlay, end: poseEnd, goal: poseGoal };
+
+// Goal: Azure have just scored to lead 2-1 — the ball is in the net, the
+// scorer wheels away from the Crimson goal, confetti bursts from the mouth.
+export function poseGoal(world) {
+  resetKickoff(world, 0);
+  clearPlaced(world);
+  world.phase = 'goal';
+  world.phaseT = PHASE.goal;
+  world.banner = 'GOAL!';
+  world.time = 38;
+  world.score = [2, 1];
+  const cy = GOAL_CY;
+  const rx = FIELD.x + FIELD.w; // Crimson goal line
+  const scorer = place(world, 0, 'FW', rx - 200, cy + 30, -Math.PI * 0.75);
+  place(world, 0, 'MF', rx - 330, cy - 110, 0);
+  place(world, 0, 'DF', FIELD.x + FIELD.w * 0.45, cy + 150, 0);
+  place(world, 0, 'DF', FIELD.x + FIELD.w * 0.4, cy - 140, 0);
+  place(world, 0, 'GK', FIELD.x + 30, cy, 0);
+  place(world, 1, 'GK', rx - 30, cy - 24, Math.PI);
+  place(world, 1, 'DF', rx - 150, cy - 100, Math.PI);
+  place(world, 1, 'DF', rx - 170, cy + 130, Math.PI);
+  place(world, 1, 'MF', FIELD.x + FIELD.w * 0.6, cy - 60, Math.PI);
+  place(world, 1, 'FW', FIELD.x + FIELD.w * 0.5, cy + 170, Math.PI);
+  world.lastKicker = scorer;
+  world.goalScorer = scorer;
+  world.status = `#${scorer.num} scores for Azure! 2 - 1`;
+  world.ball.owner = null;
+  world.ball.x = rx + 8;
+  world.ball.y = cy + 6;
+  world.ball.vx = 0;
+  world.ball.vy = 0;
+  world.ball.trail = [];
+  world.excitement = 1;
+  for (let i = 0; i < 70; i++) {
+    world.particles.push({
+      x: rx - 30 + (world.rng() - 0.5) * 120,
+      y: cy + (world.rng() - 0.5) * 160,
+      vx: (world.rng() - 0.5) * 220,
+      vy: -world.rng() * 200,
+      life: 1.6,
+      max: 1.8,
+      color: ['#ffd23e', '#ffffff', '#2f7bff', '#e5484d'][i % 4],
+      size: 4 + world.rng() * 3,
+    });
+  }
+  world.controlledId = scorer.id;
+}

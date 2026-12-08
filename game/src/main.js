@@ -63,7 +63,7 @@ function announce() {
 if (shotName && POSES[shotName]) {
   POSES[shotName](world);
   frozen = true;
-  render(ctx, world, 1.25);
+  render(ctx, world, 1.25, null);
   announce();
   // Expose the world so a screenshot harness can assert on it.
   window.__world = world;
@@ -119,7 +119,7 @@ if (shotName && POSES[shotName]) {
       steps++;
     }
     if (acc > STEP) acc = 0; // never spiral after a long tab-away
-    render(ctx, world, frameTime());
+    render(ctx, world, frameTime(), input.mouse);
     if (now - announcedAt > 1000) {
       announcedAt = now;
       announce();
